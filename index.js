@@ -1,7 +1,7 @@
 import express from 'express';
 import "dotenv/config";
 import cors from "cors";
-import { MongoClient } from 'mongodb';
+import { MongoClient, ObjectId } from 'mongodb';
 
 const app = express();
 const port = 5000;
@@ -48,8 +48,16 @@ app.get('/api/vendor/services/:id', async (req, res) => {
   const query = { vendorId: (id) };
   const service = await servicesCollection.find(query).toArray();
   res.send(service);
-  console.log(id)
   
+})
+
+app.patch('/api/vendor/services/:id', async (req, res) => {
+  const { id } = req.params;
+  const updateData = req.body;
+  const filter = { _id: new ObjectId(id) };
+  const update = { $set: updateData };
+  const result = await servicesCollection.updateOne(filter, update);
+  res.send(result);
 })
 
   
