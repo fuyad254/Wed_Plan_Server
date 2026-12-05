@@ -37,8 +37,23 @@ app.post("/add-service", (req, res) => {
   const service = req.body;
   const result = servicesCollection.insertOne(service);
   res.send(result);
+  console.log(service)
   
 });
+
+
+
+app.get('/api/vendor/services/:id', async (req, res) => {
+  const { id } = req.params;
+  const query = { vendorId: (id) };
+  const service = await servicesCollection.find(query).toArray();
+  res.send(service);
+  console.log(id)
+  
+})
+
+  
+
 
 app.listen(port, () => {
   console.log(`Example app listening on port ${port}`);
