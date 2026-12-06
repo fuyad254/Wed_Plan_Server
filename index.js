@@ -24,6 +24,7 @@ export async function connectToMongoDB() {
 const mongoClient = await connectToMongoDB();
 const db = mongoClient.db("wed_paln");
 const servicesCollection = db.collection("services");
+const usersCollection = db.collection("user");
 
 
 
@@ -57,6 +58,13 @@ app.get('/api/admin/services', async(req,res)=>{
   res.send(result);
 })
 
+
+//admin get users information
+app.get('/api/admin/users', async(req,res)=>{
+  const result = await usersCollection.find({}).toArray();
+  res.send(result);
+})
+
 //vendor update service
 app.patch('/api/vendor/services/:id', async (req, res) => {
   const { id } = req.params;
@@ -77,6 +85,17 @@ app.patch('/api/admin/services/:id', async (req, res) => {
   const result = await servicesCollection.updateOne(filter, update);
   res.send(result);
 })
+
+//admin update user active status block
+app.patch('/api/admin/users/:id', async (req, res) => {
+  const { id } = req.params;
+  const updateData = req.body;
+  const filter = { _id: new ObjectId(id) };
+  const update = { $set: updateData };
+  const result = await usersCollection.updateOne(filter, update);
+  res.send(result);
+})
+
 
 //vendor delete service
 app.delete('/api/vendor/services/:id', async (req, res) => {
