@@ -25,6 +25,7 @@ const mongoClient = await connectToMongoDB();
 const db = mongoClient.db("wed_paln");
 const servicesCollection = db.collection("services");
 const usersCollection = db.collection("user");
+const bookingCollection= db.collection("booking")
 
 
 
@@ -33,16 +34,54 @@ app.get('/', (req, res) => {
   res.send('Hello World!');
 });
 
+// public get all services
+app.get('/api/services', async (req, res) => {
+  const result = await servicesCollection.find({isAvailable: true, isActive: true, status: "approved"}).toArray();
+  res.send(result);
+});
 
+
+//get service detail
+app.get('/api/services/:id', async(req, res)=>{
+  const {id} =req.params;
+  const query = { _id: new ObjectId(id) };
+  const result = await servicesCollection.findOne(query)
+  res.send(result)
+})
+
+//vendor create service
 app.post("/add-service", (req, res) => {
   const service = req.body;
   const result = servicesCollection.insertOne(service);
   res.send(result);
-
-  
 });
 
 
+//Customer create booking request
+app.post('/api/customar/booking', (req,res)=>{
+  const booking = req.body;
+  const result= bookingCollection.insertOne(booking);
+  res.send(result)
+})
+
+
+
+//get setvice by id for customer
+app.get('/api/services/:id', async (req, res) => {
+  const { id } = req.params; 
+  const query = { _id: new ObjectId(id) };
+  const service = await servicesCollection.findOne(query);
+  res.send(service);
+});
+
+
+//Customer get his booking
+app.get('/api/customer/bookings/:id', async(req,res)=>{
+  const {id}= req.params;
+  const query= {customerId: id}
+  const result = await bookingCollection.find(query).toArray()
+  res.send(result)
+})
 
 
 app.get('/api/vendor/services/:id', async (req, res) => {
@@ -51,6 +90,9 @@ app.get('/api/vendor/services/:id', async (req, res) => {
   const service = await servicesCollection.find(query).toArray();
   res.send(service);
 })
+
+
+
 
 // admin get all service
 app.get('/api/admin/services', async(req,res)=>{
