@@ -107,6 +107,16 @@ app.get('/api/admin/users', async(req,res)=>{
   res.send(result);
 })
 
+// vendor get booking request data
+app.get('/api/vendor/booking-request/:id', async(req,res)=>{
+  const {id} =req.params;
+  const query= {vendorId: (id)}
+  const booking= await bookingCollection.find(query).toArray()
+  res.send(booking);
+  console.log(id);
+})
+
+
 //vendor update service
 app.patch('/api/vendor/services/:id', async (req, res) => {
   const { id } = req.params;
@@ -117,6 +127,16 @@ app.patch('/api/vendor/services/:id', async (req, res) => {
   res.send(result);
 })
 
+
+//vendor update booking request status
+app.patch('/api/vendor/booking-status/:id', async (req, res) => {
+  const { id } = req.params;
+  const updateData = req.body;
+  const filter = { _id: new ObjectId(id) };
+  const update = { $set: updateData };
+  const result = await bookingCollection.updateOne(filter, update);
+  res.send(result);
+})
 
 //admin update service stutas
 app.patch('/api/admin/services/:id', async (req, res) => {
@@ -145,8 +165,18 @@ app.delete('/api/vendor/services/:id', async (req, res) => {
   const filter = { _id: new ObjectId(id) };
   const result = await servicesCollection.deleteOne(filter);
   res.send(result);
-  console.log(id);
+  
 });
+
+//customer cencel booking service if it is pending
+app.delete('/api/customer/booking/:id',async (req, res) => {
+  const { id } = req.params;
+  const filter = { _id: new ObjectId(id) };
+  const result = await bookingCollection.deleteOne(filter);
+  res.send(result);
+
+});
+
 
 //admin delete service
 app.delete('/api/admin/services/:id', async (req, res) => { 
