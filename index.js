@@ -179,6 +179,12 @@ app.get('/api/admin/users', async(req,res)=>{
   res.send(result);
 })
 
+//admin get payment information on admin dashboard
+app.get('/api/admin/transactions', async(req,res)=>{
+  const result = await paymentsCollection.find({}).toArray()
+  res.send(result)
+})
+
 // vendor get booking request data
 app.get('/api/vendor/booking-request/:id', async(req,res)=>{
   const {id} =req.params;
