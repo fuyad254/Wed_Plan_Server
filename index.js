@@ -2,12 +2,15 @@ import express from 'express';
 import "dotenv/config";
 import cors from "cors";
 import { MongoClient, ObjectId } from 'mongodb';
+import {Stripe} from 'stripe'
 
 const app = express();
 const port = 5000;
 
 app.use(cors());
 app.use(express.json());
+
+const stripe= new Stripe(process.env.STRIPE_SECRET_KEY)
 
 
 const client = new MongoClient(process.env.MONGODB_URI);
@@ -25,7 +28,7 @@ const mongoClient = await connectToMongoDB();
 const db = mongoClient.db("wed_paln");
 const servicesCollection = db.collection("services");
 const usersCollection = db.collection("user");
-const bookingCollection= db.collection("booking")
+const paymentsCollection= db.collection("payments")
 
 
 
@@ -38,6 +41,14 @@ app.get('/', (req, res) => {
 app.get('/api/services', async (req, res) => {
   const result = await servicesCollection.find({isAvailable: true, isActive: true, status: "approved"}).toArray();
   res.send(result);
+});
+
+
+app.get('/api/services/:id', async (req, res) => {
+  const {id} = req.params;
+  const query= {vendorId: id}
+  const result = await servicesCollection.countDocuments(query);
+  res.send({ count: result});
 });
 
 
@@ -63,6 +74,67 @@ app.post('/api/customar/booking', (req,res)=>{
   const result= bookingCollection.insertOne(booking);
   res.send(result)
 })
+
+
+//payment related apis
+app.post('/api/payment/checkout-verify', async(req,res)=>{
+
+  const {sessionId}= req.body;
+
+  if(!sessionId){
+    return res.send({success: false, massage: 'Session is required'})
+  }
+  const {
+    status,
+    customer_email,
+    payment_status,
+    payment_intent,
+    metadata
+    
+  } = await stripe.checkout.sessions.retrieve(sessionId, {
+    expand: ['line_items', 'payment_intent']
+  })
+
+console.log("API CALLED:", new Date());
+  console.log("SESSION ID:", req.body.sessionId);
+  if (status === 'complete' && payment_status=== 'paid') {
+
+    const sessionQuery= {sessionId}
+    const existingPayment= await paymentsCollection.findOne(sessionQuery)
+    if(existingPayment){
+      return res.send({success: false, massage: 'Payment is alrady verified'})
+    }
+    
+    const payment={
+      sessionId,
+      status,
+      customer_email,
+      payment_status,
+      payment_intent,
+      payment_date: new Date(),
+      userId: metadata.userId
+    }
+
+    const result= await paymentsCollection.insertOne(payment)
+
+    
+    const query= {_id : new ObjectId(metadata.userId)}
+    const updatedDoc={
+      $set: {
+        subscriptionPlan: "premium"
+      }
+    } 
+
+    const updateResult= await usersCollection.updateOne(query, updatedDoc)
+
+    res.send({success:true, result, updateResult})
+    return
+  }
+
+  res.send({success: false})
+
+})
+
 
 
 
