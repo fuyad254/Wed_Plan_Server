@@ -187,7 +187,7 @@ app.get("/api/vendor/overview/:id", async (req, res) => {
 });
 
 
-//customer get service data on dashboard overview
+//customer get booking data on dashboard overview
 app.get('/api/customer/overview/:id', async(req,res)=>{
   const {id}= req.params;
 
@@ -204,6 +204,28 @@ app.get('/api/customer/overview/:id', async(req,res)=>{
   const rejectedBookingCount= await bookingCollection.countDocuments(query4);
 
   res.send({bookingCount: bookingCount, pendingBookingCount: pendingBookingCount, acceptedBookingCount:acceptedBookingCount, rejectedBookingCount:rejectedBookingCount})
+})
+
+//admin get user and service data on dashboard overview
+app.get('/api/admin/overview', async(req,res)=>{
+
+  const allRegisteredUser= await usersCollection.countDocuments();
+
+  const query= {role: "vendor"}
+  const vendorsCount= await usersCollection.countDocuments(query);
+
+  const query2= {role: "customer"}
+  const customersCount= await usersCollection.countDocuments(query2);
+
+  const allService= await servicesCollection.countDocuments()
+
+  const query3= {status: "Pending" };
+  const pendingServiceCount= await servicesCollection.countDocuments(query3)
+
+  const allTransaction= await paymentsCollection.countDocuments()
+
+
+  res.send({allRegisteredUser: allRegisteredUser, vendorsCount:vendorsCount,customersCount:customersCount, allService:allService, pendingServiceCount:pendingServiceCount, allTransaction:allTransaction})
 })
 
 // vendor get booking request data
