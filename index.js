@@ -1,8 +1,8 @@
-import express from 'express';
+import express from "express";
 import "dotenv/config";
 import cors from "cors";
-import { MongoClient, ObjectId } from 'mongodb';
-import {Stripe} from 'stripe'
+import { MongoClient, ObjectId } from "mongodb";
+import { Stripe } from "stripe";
 
 const app = express();
 const port = 5000;
@@ -10,8 +10,7 @@ const port = 5000;
 app.use(cors());
 app.use(express.json());
 
-const stripe= new Stripe(process.env.STRIPE_SECRET_KEY)
-
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 const client = new MongoClient(process.env.MONGODB_URI);
 export async function connectToMongoDB() {
@@ -27,38 +26,36 @@ export async function connectToMongoDB() {
 const mongoClient = await connectToMongoDB();
 const db = mongoClient.db("wed_paln");
 const servicesCollection = db.collection("services");
+const bookingCollection = db.collection("booking");
 const usersCollection = db.collection("user");
-const paymentsCollection= db.collection("payments")
+const paymentsCollection = db.collection("payments");
 
-
-
-
-app.get('/', (req, res) => {
-  res.send('Hello World!');
+app.get("/", (req, res) => {
+  res.send("Hello World!");
 });
 
 // public get all services
-app.get('/api/services', async (req, res) => {
-  const result = await servicesCollection.find({isAvailable: true, isActive: true, status: "approved"}).toArray();
+app.get("/api/services", async (req, res) => {
+  const result = await servicesCollection
+    .find({ isAvailable: true, isActive: true, status: "approved" })
+    .toArray();
   res.send(result);
 });
 
-
-app.get('/api/services/:id', async (req, res) => {
-  const {id} = req.params;
-  const query= {vendorId: id}
+app.get("/api/services/count/:id", async (req, res) => {
+  const { id } = req.params;
+  const query = { vendorId: id };
   const result = await servicesCollection.countDocuments(query);
-  res.send({ count: result});
+  res.send({ count: result });
 });
 
-
 //get service detail
-app.get('/api/services/:id', async(req, res)=>{
-  const {id} =req.params;
+app.get("/api/services/:id", async (req, res) => {
+  const { id } = req.params;
   const query = { _id: new ObjectId(id) };
-  const result = await servicesCollection.findOne(query)
-  res.send(result)
-})
+  const result = await servicesCollection.findOne(query);
+  res.send(result);
+});
 
 //vendor create service
 app.post("/add-service", (req, res) => {
@@ -67,205 +64,201 @@ app.post("/add-service", (req, res) => {
   res.send(result);
 });
 
-
 //Customer create booking request
-app.post('/api/customar/booking', (req,res)=>{
+app.post("/api/customar/booking", (req, res) => {
   const booking = req.body;
-  const result= bookingCollection.insertOne(booking);
-  res.send(result)
-})
-
+  const result = bookingCollection.insertOne(booking);
+  res.send(result);
+});
 
 //payment related apis
-app.post('/api/payment/checkout-verify', async(req,res)=>{
+app.post("/api/payment/checkout-verify", async (req, res) => {
+  const { sessionId } = req.body;
 
-  const {sessionId}= req.body;
-
-  if(!sessionId){
-    return res.send({success: false, massage: 'Session is required'})
+  if (!sessionId) {
+    return res.send({ success: false, massage: "Session is required" });
   }
-  const {
-    status,
-    customer_email,
-    payment_status,
-    payment_intent,
-    metadata
-    
-  } = await stripe.checkout.sessions.retrieve(sessionId, {
-    expand: ['line_items', 'payment_intent']
-  })
+  const { status, customer_email, payment_status, payment_intent, metadata } =
+    await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ["line_items", "payment_intent"],
+    });
 
-console.log("API CALLED:", new Date());
+  console.log("API CALLED:", new Date());
   console.log("SESSION ID:", req.body.sessionId);
-  if (status === 'complete' && payment_status=== 'paid') {
-
-    const sessionQuery= {sessionId}
-    const existingPayment= await paymentsCollection.findOne(sessionQuery)
-    if(existingPayment){
-      return res.send({success: false, massage: 'Payment is alrady verified'})
+  if (status === "complete" && payment_status === "paid") {
+    const sessionQuery = { sessionId };
+    const existingPayment = await paymentsCollection.findOne(sessionQuery);
+    if (existingPayment) {
+      return res.send({
+        success: false,
+        massage: "Payment is alrady verified",
+      });
     }
-    
-    const payment={
+
+    const payment = {
       sessionId,
       status,
       customer_email,
       payment_status,
       payment_intent,
       payment_date: new Date(),
-      userId: metadata.userId
-    }
+      userId: metadata.userId,
+    };
 
-    const result= await paymentsCollection.insertOne(payment)
+    const result = await paymentsCollection.insertOne(payment);
 
-    
-    const query= {_id : new ObjectId(metadata.userId)}
-    const updatedDoc={
+    const query = { _id: new ObjectId(metadata.userId) };
+    const updatedDoc = {
       $set: {
-        subscriptionPlan: "premium"
-      }
-    } 
+        subscriptionPlan: "premium",
+      },
+    };
 
-    const updateResult= await usersCollection.updateOne(query, updatedDoc)
+    const updateResult = await usersCollection.updateOne(query, updatedDoc);
 
-    res.send({success:true, result, updateResult})
-    return
+    res.send({ success: true, result, updateResult });
+    return;
   }
 
-  res.send({success: false})
-
-})
-
-
-
+  res.send({ success: false });
+});
 
 //get setvice by id for customer
-app.get('/api/services/:id', async (req, res) => {
-  const { id } = req.params; 
+app.get("/api/services/:id", async (req, res) => {
+  const { id } = req.params;
   const query = { _id: new ObjectId(id) };
   const service = await servicesCollection.findOne(query);
   res.send(service);
 });
 
-
 //Customer get his booking
-app.get('/api/customer/bookings/:id', async(req,res)=>{
-  const {id}= req.params;
-  const query= {customerId: id}
-  const result = await bookingCollection.find(query).toArray()
-  res.send(result)
-})
-
-
-app.get('/api/vendor/services/:id', async (req, res) => {
+app.get("/api/customer/bookings/:id", async (req, res) => {
   const { id } = req.params;
-  const query = { vendorId: (id) };
+  const query = { customerId: id };
+  const result = await bookingCollection.find(query).toArray();
+  res.send(result);
+});
+
+app.get("/api/vendor/services/:id", async (req, res) => {
+  const { id } = req.params;
+  const query = { vendorId: id };
   const service = await servicesCollection.find(query).toArray();
   res.send(service);
-})
-
-
-
+});
 
 // admin get all service
-app.get('/api/admin/services', async(req,res)=>{
+app.get("/api/admin/services", async (req, res) => {
   const result = await servicesCollection.find({}).toArray();
   res.send(result);
-})
-
+});
 
 //admin get users information
-app.get('/api/admin/users', async(req,res)=>{
+app.get("/api/admin/users", async (req, res) => {
   const result = await usersCollection.find({}).toArray();
   res.send(result);
-})
+});
 
 //admin get payment information on admin dashboard
-app.get('/api/admin/transactions', async(req,res)=>{
-  const result = await paymentsCollection.find({}).toArray()
-  res.send(result)
-})
+app.get("/api/admin/transactions", async (req, res) => {
+  const result = await paymentsCollection.find({}).toArray();
+  res.send(result);
+});
+
+//vendor get sevice data on dashboard overview
+app.get("/api/vendor/overview/:id", async (req, res) => {
+  const { id } = req.params;
+
+  const query = { vendorId: id };
+  const serviceCount = await servicesCollection.countDocuments(query);
+
+  const query2 = {isActive: true, isAvailable: true, vendorId: id, status: "approved" };
+  const activeServiceCount= await servicesCollection.countDocuments(query2)
+
+  const query3= {vendorId: id, status: "Pending" };
+  const pendingServiceCount= await servicesCollection.countDocuments(query3)
+
+  const query4= {vendorId: id, status: "approved" };
+  const acceptedServiceCount= await servicesCollection.countDocuments(query4)
+
+  const query5= {_id: new ObjectId(id)};
+  const {subscriptionPlan}= await usersCollection.findOne(query5)
+
+  res.send({serviceCount: serviceCount, activeServiceCount: activeServiceCount, pendingServiceCount: pendingServiceCount, acceptedServiceCount: acceptedServiceCount, subscriptionPlan:subscriptionPlan});
+});
+
 
 // vendor get booking request data
-app.get('/api/vendor/booking-request/:id', async(req,res)=>{
-  const {id} =req.params;
-  const query= {vendorId: (id)}
-  const booking= await bookingCollection.find(query).toArray()
+app.get("/api/vendor/booking-request/:id", async (req, res) => {
+  const { id } = req.params;
+  const query = { vendorId: id };
+  const booking = await bookingCollection.find(query).toArray();
   res.send(booking);
   console.log(id);
-})
-
+});
 
 //vendor update service
-app.patch('/api/vendor/services/:id', async (req, res) => {
+app.patch("/api/vendor/services/:id", async (req, res) => {
   const { id } = req.params;
   const updateData = req.body;
   const filter = { _id: new ObjectId(id) };
   const update = { $set: updateData };
   const result = await servicesCollection.updateOne(filter, update);
   res.send(result);
-})
-
+});
 
 //vendor update booking request status
-app.patch('/api/vendor/booking-status/:id', async (req, res) => {
+app.patch("/api/vendor/booking-status/:id", async (req, res) => {
   const { id } = req.params;
   const updateData = req.body;
   const filter = { _id: new ObjectId(id) };
   const update = { $set: updateData };
   const result = await bookingCollection.updateOne(filter, update);
   res.send(result);
-})
+});
 
 //admin update service stutas
-app.patch('/api/admin/services/:id', async (req, res) => {
+app.patch("/api/admin/services/:id", async (req, res) => {
   const { id } = req.params;
   const updateData = req.body;
   const filter = { _id: new ObjectId(id) };
   const update = { $set: updateData };
   const result = await servicesCollection.updateOne(filter, update);
   res.send(result);
-})
+});
 
 //admin update user active status block
-app.patch('/api/admin/users/:id', async (req, res) => {
+app.patch("/api/admin/users/:id", async (req, res) => {
   const { id } = req.params;
   const updateData = req.body;
   const filter = { _id: new ObjectId(id) };
   const update = { $set: updateData };
   const result = await usersCollection.updateOne(filter, update);
   res.send(result);
-})
-
+});
 
 //vendor delete service
-app.delete('/api/vendor/services/:id', async (req, res) => {
+app.delete("/api/vendor/services/:id", async (req, res) => {
   const { id } = req.params;
   const filter = { _id: new ObjectId(id) };
   const result = await servicesCollection.deleteOne(filter);
   res.send(result);
-  
 });
 
 //customer cencel booking service if it is pending
-app.delete('/api/customer/booking/:id',async (req, res) => {
+app.delete("/api/customer/booking/:id", async (req, res) => {
   const { id } = req.params;
   const filter = { _id: new ObjectId(id) };
   const result = await bookingCollection.deleteOne(filter);
   res.send(result);
-
 });
 
-
 //admin delete service
-app.delete('/api/admin/services/:id', async (req, res) => { 
+app.delete("/api/admin/services/:id", async (req, res) => {
   const { id } = req.params;
   const filter = { _id: new ObjectId(id) };
   const result = await servicesCollection.deleteOne(filter);
   res.send(result);
-})  
-
-  
-
+});
 
 app.listen(port, () => {
   console.log(`Example app listening on port ${port}`);
