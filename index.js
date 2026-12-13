@@ -36,11 +36,31 @@ app.get("/", (req, res) => {
 
 // public get all services
 app.get("/api/services", async (req, res) => {
-  const result = await servicesCollection
-    .find({ isAvailable: true, isActive: true, status: "approved" })
-    .toArray();
+
+  const query={ isAvailable: true, isActive: true, status: "approved" }
+  if(req.query){
+    if(req.query.category){
+      query.category= req.query.category
+    }
+    if(req.query.location){
+      query.location= req.query.location
+    }
+    if(req.query.search){
+      query.$or= [
+        {serviceName: {$regex: req.query.search, $options: 'i'}},
+        {vendorName: {$regex: req.query.search, $options: 'i'}},
+        {description: {$regex: req.query.search, $options: 'i'}}
+      ];
+    }
+
+  }
+    console.log('saf',req.query);
+
+  const result = await servicesCollection.find(query).toArray();
   res.send(result);
 });
+
+
 
 app.get("/api/services/count/:id", async (req, res) => {
   const { id } = req.params;
