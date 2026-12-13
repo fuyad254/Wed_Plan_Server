@@ -60,7 +60,12 @@ app.get("/api/services", async (req, res) => {
   res.send(result);
 });
 
-
+//letest 6 services for homepage
+app.get('/api/services/letest', async(req,res)=>{
+  const query={ isAvailable: true, isActive: true, status: "approved" }
+  const result = await servicesCollection.find(query).sort({ createdAt: -1 }).limit(6).toArray();
+  res.send(result);
+})
 
 app.get("/api/services/count/:id", async (req, res) => {
   const { id } = req.params;
