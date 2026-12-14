@@ -36,6 +36,8 @@ app.get("/", (req, res) => {
 });
 
 //medilweares
+
+// token check
  const verifyToken= async(req, res, next)=>{
   const authHeader= req.headers.authorization;
   if(!authHeader){
@@ -73,6 +75,35 @@ app.get("/", (req, res) => {
 
  }
 
+ // customer role check
+ const verifyCustomer= async(req, res, next)=>{
+  const userRole= req.user.role
+  if(userRole!=="customer"){
+    res.status(403).send({massage: 'Forbiden'})
+    return
+  }
+  next()
+ }
+
+ // vendor role check
+ const verifyVendor= async(req, res, next)=>{
+  const userRole= req.user.role
+  if(userRole!=="vendor"){
+    res.status(403).send({massage: 'Forbiden'})
+    return
+  }
+  next()
+ }
+
+ // admin role check
+ const verifyAdmin= async(req, res, next)=>{
+  const userRole= req.user.role
+  if(userRole!=="admin"){
+    res.status(403).send({massage: 'Forbiden'})
+    return
+  }
+  next()
+ }
 
 
 // public get all services
@@ -101,11 +132,12 @@ app.get("/api/services", async (req, res) => {
 });
 
 //letest 6 services for homepage
-app.get('/api/services/letest',verifyToken, async(req,res)=>{
+app.get('/api/services/letest', async(req,res)=>{
   const query={ isAvailable: true, isActive: true, status: "approved" }
   const result = await servicesCollection.find(query).sort({ createdAt: -1 }).limit(6).toArray();
   res.send(result);
 })
+
 
 app.get("/api/services/count/:id", async (req, res) => {
   const { id } = req.params;
@@ -115,7 +147,7 @@ app.get("/api/services/count/:id", async (req, res) => {
 });
 
 //get service detail
-app.get("/api/services/:id", async (req, res) => {
+app.get("/api/services/:id",verifyToken, async (req, res) => {
   const { id } = req.params;
   const query = { _id: new ObjectId(id) };
   const result = await servicesCollection.findOne(query);
@@ -123,21 +155,21 @@ app.get("/api/services/:id", async (req, res) => {
 });
 
 //vendor create service
-app.post("/add-service", (req, res) => {
+app.post("/add-service",verifyToken, verifyVendor, (req, res) => {
   const service = req.body;
   const result = servicesCollection.insertOne(service);
   res.send(result);
 });
 
 //Customer create booking request
-app.post("/api/customar/booking", (req, res) => {
+app.post("/api/customar/booking",verifyToken,verifyCustomer, (req, res) => {
   const booking = req.body;
   const result = bookingCollection.insertOne(booking);
   res.send(result);
 });
 
 //payment related apis
-app.post("/api/payment/checkout-verify", async (req, res) => {
+app.post("/api/payment/checkout-verify",verifyToken,verifyVendor, async (req, res) => {
   const { sessionId } = req.body;
 
   if (!sessionId) {
@@ -186,23 +218,18 @@ app.post("/api/payment/checkout-verify", async (req, res) => {
   res.send({ success: false });
 });
 
-//get setvice by id for customer
-app.get("/api/services/:id", async (req, res) => {
-  const { id } = req.params;
-  const query = { _id: new ObjectId(id) };
-  const service = await servicesCollection.findOne(query);
-  res.send(service);
-});
+
 
 //Customer get his booking
-app.get("/api/customer/bookings/:id", async (req, res) => {
+app.get("/api/customer/bookings/:id",verifyToken,verifyCustomer, async (req, res) => {
   const { id } = req.params;
   const query = { customerId: id };
   const result = await bookingCollection.find(query).toArray();
   res.send(result);
 });
 
-app.get("/api/vendor/services/:id", async (req, res) => {
+//vendor get services by his publish
+app.get("/api/vendor/services/:id",verifyToken,verifyVendor, async (req, res) => {
   const { id } = req.params;
   const query = { vendorId: id };
   const service = await servicesCollection.find(query).toArray();
@@ -210,25 +237,25 @@ app.get("/api/vendor/services/:id", async (req, res) => {
 });
 
 // admin get all service
-app.get("/api/admin/services", async (req, res) => {
+app.get("/api/admin/services",verifyToken,verifyAdmin, async (req, res) => {
   const result = await servicesCollection.find({}).toArray();
   res.send(result);
 });
 
 //admin get users information
-app.get("/api/admin/users", async (req, res) => {
+app.get("/api/admin/users",verifyToken,verifyAdmin, async (req, res) => {
   const result = await usersCollection.find({}).toArray();
   res.send(result);
 });
 
 //admin get payment information on admin dashboard
-app.get("/api/admin/transactions", async (req, res) => {
+app.get("/api/admin/transactions",verifyToken,verifyAdmin, async (req, res) => {
   const result = await paymentsCollection.find({}).toArray();
   res.send(result);
 });
 
 //vendor get service data on dashboard overview
-app.get("/api/vendor/overview/:id", async (req, res) => {
+app.get("/api/vendor/overview/:id",verifyToken,verifyVendor, async (req, res) => {
   const { id } = req.params;
 
   const query = { vendorId: id };
@@ -251,7 +278,7 @@ app.get("/api/vendor/overview/:id", async (req, res) => {
 
 
 //customer get booking data on dashboard overview
-app.get('/api/customer/overview/:id', async(req,res)=>{
+app.get('/api/customer/overview/:id',verifyToken,verifyCustomer, async(req,res)=>{
   const {id}= req.params;
 
   const query= {customerId: id};
@@ -270,7 +297,7 @@ app.get('/api/customer/overview/:id', async(req,res)=>{
 })
 
 //admin get user and service data on dashboard overview
-app.get('/api/admin/overview', async(req,res)=>{
+app.get('/api/admin/overview',verifyToken,verifyAdmin, async(req,res)=>{
 
   const allRegisteredUser= await usersCollection.countDocuments();
 
@@ -292,7 +319,7 @@ app.get('/api/admin/overview', async(req,res)=>{
 })
 
 // vendor get booking request data
-app.get("/api/vendor/booking-request/:id", async (req, res) => {
+app.get("/api/vendor/booking-request/:id",verifyToken,verifyVendor, async (req, res) => {
   const { id } = req.params;
   const query = { vendorId: id };
   const booking = await bookingCollection.find(query).toArray();
@@ -301,7 +328,7 @@ app.get("/api/vendor/booking-request/:id", async (req, res) => {
 });
 
 //vendor update service
-app.patch("/api/vendor/services/:id", async (req, res) => {
+app.patch("/api/vendor/services/:id",verifyToken,verifyVendor, async (req, res) => {
   const { id } = req.params;
   const updateData = req.body;
   const filter = { _id: new ObjectId(id) };
@@ -311,7 +338,7 @@ app.patch("/api/vendor/services/:id", async (req, res) => {
 });
 
 //vendor update booking request status
-app.patch("/api/vendor/booking-status/:id", async (req, res) => {
+app.patch("/api/vendor/booking-status/:id",verifyToken,verifyVendor, async (req, res) => {
   const { id } = req.params;
   const updateData = req.body;
   const filter = { _id: new ObjectId(id) };
@@ -321,7 +348,7 @@ app.patch("/api/vendor/booking-status/:id", async (req, res) => {
 });
 
 //admin update service stutas
-app.patch("/api/admin/services/:id", async (req, res) => {
+app.patch("/api/admin/services/:id",verifyToken,verifyAdmin, async (req, res) => {
   const { id } = req.params;
   const updateData = req.body;
   const filter = { _id: new ObjectId(id) };
@@ -331,7 +358,7 @@ app.patch("/api/admin/services/:id", async (req, res) => {
 });
 
 //admin update user active status block
-app.patch("/api/admin/users/:id", async (req, res) => {
+app.patch("/api/admin/users/:id",verifyToken,verifyAdmin, async (req, res) => {
   const { id } = req.params;
   const updateData = req.body;
   const filter = { _id: new ObjectId(id) };
@@ -341,7 +368,7 @@ app.patch("/api/admin/users/:id", async (req, res) => {
 });
 
 //vendor delete service
-app.delete("/api/vendor/services/:id", async (req, res) => {
+app.delete("/api/vendor/services/:id",verifyToken,verifyVendor, async (req, res) => {
   const { id } = req.params;
   const filter = { _id: new ObjectId(id) };
   const result = await servicesCollection.deleteOne(filter);
@@ -349,7 +376,7 @@ app.delete("/api/vendor/services/:id", async (req, res) => {
 });
 
 //customer cencel booking service if it is pending
-app.delete("/api/customer/booking/:id", async (req, res) => {
+app.delete("/api/customer/booking/:id",verifyToken,verifyCustomer, async (req, res) => {
   const { id } = req.params;
   const filter = { _id: new ObjectId(id) };
   const result = await bookingCollection.deleteOne(filter);
@@ -357,7 +384,7 @@ app.delete("/api/customer/booking/:id", async (req, res) => {
 });
 
 //admin delete service
-app.delete("/api/admin/services/:id", async (req, res) => {
+app.delete("/api/admin/services/:id",verifyToken,verifyAdmin, async (req, res) => {
   const { id } = req.params;
   const filter = { _id: new ObjectId(id) };
   const result = await servicesCollection.deleteOne(filter);
