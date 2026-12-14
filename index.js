@@ -28,11 +28,52 @@ const db = mongoClient.db("wed_paln");
 const servicesCollection = db.collection("services");
 const bookingCollection = db.collection("booking");
 const usersCollection = db.collection("user");
+const sessionCollection = db.collection("session");
 const paymentsCollection = db.collection("payments");
 
 app.get("/", (req, res) => {
   res.send("Hello World!");
 });
+
+//medilweares
+ const verifyToken= async(req, res, next)=>{
+  const authHeader= req.headers.authorization;
+  if(!authHeader){
+    res.status(401).send({massage: 'Unauthorized'})
+    return
+  }
+
+  const token= authHeader.split(' ')[1];
+
+  if(!token){
+    res.status(401).send({massage: 'Unauthorized'})
+    return
+  }
+
+  const sessionQuery= {token}
+
+  const session= await sessionCollection.findOne(sessionQuery)
+  if(!session){
+    res.status(401).send({massage: 'Unauthorized'})
+    return
+  }
+
+  const userId= session.userId
+
+  const userQuery= {_id : new ObjectId(userId)}
+  const user= await usersCollection.findOne(userQuery)
+
+  if(!user){
+    res.status(401).send({massage: 'Unauthorized'})
+    return
+  }
+
+  req.user= user
+  next()
+
+ }
+
+
 
 // public get all services
 app.get("/api/services", async (req, res) => {
@@ -54,14 +95,13 @@ app.get("/api/services", async (req, res) => {
     }
 
   }
-    console.log('saf',req.query);
 
   const result = await servicesCollection.find(query).toArray();
   res.send(result);
 });
 
 //letest 6 services for homepage
-app.get('/api/services/letest', async(req,res)=>{
+app.get('/api/services/letest',verifyToken, async(req,res)=>{
   const query={ isAvailable: true, isActive: true, status: "approved" }
   const result = await servicesCollection.find(query).sort({ createdAt: -1 }).limit(6).toArray();
   res.send(result);
@@ -108,8 +148,6 @@ app.post("/api/payment/checkout-verify", async (req, res) => {
       expand: ["line_items", "payment_intent"],
     });
 
-  console.log("API CALLED:", new Date());
-  console.log("SESSION ID:", req.body.sessionId);
   if (status === "complete" && payment_status === "paid") {
     const sessionQuery = { sessionId };
     const existingPayment = await paymentsCollection.findOne(sessionQuery);
@@ -259,7 +297,7 @@ app.get("/api/vendor/booking-request/:id", async (req, res) => {
   const query = { vendorId: id };
   const booking = await bookingCollection.find(query).toArray();
   res.send(booking);
-  console.log(id);
+  
 });
 
 //vendor update service
